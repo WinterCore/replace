@@ -1,0 +1,48 @@
+# Railpack's default node/SPA Caddyfile, plus `precompressed gzip` so the
+# pre-built *.bin.gz files get served instead of the raw *.bin files.
+# Railpack renders this as a Go template ({{.DIST_DIR}}, {{.IndexFallback}}).
+
+{
+	admin off
+	persist_config off
+	auto_https off
+
+	log {
+		format json
+	}
+
+	servers {
+		trusted_proxies static private_ranges 100.0.0.0/8
+	}
+}
+
+:{$PORT:80} {
+	log {
+		format json
+	}
+
+	respond /health 200
+
+	header {
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	root * {{.DIST_DIR}}
+
+	file_server {
+		hide .git
+		hide .env*
+		# Serve foo.bin.gz (with Content-Encoding: gzip) when foo.bin is requested
+		precompressed gzip
+	}
+
+	# On-the-fly compression for everything else (JS/CSS/JSON...).
+	# Skips responses that already have a Content-Encoding.
+	encode {
+		gzip
+		zstd
+	}
+
+	try_files {path} {path}.html {path}/index.html{{if .IndexFallback}} /index.html{{end}}
+}
